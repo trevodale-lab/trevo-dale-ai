@@ -14,8 +14,8 @@ RUN npm run build
 
 FROM php:8.3-apache
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libonig-dev libpq-dev \
-    && docker-php-ext-install mbstring pdo_pgsql \
+    && apt-get install -y --no-install-recommends libcurl4-openssl-dev libonig-dev libpq-dev \
+    && docker-php-ext-install curl mbstring pdo_pgsql \
     && a2enmod rewrite headers \
     && rm -rf /var/lib/apt/lists/*
 
