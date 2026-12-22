@@ -13,7 +13,6 @@ Requirements: PHP 8.2+, Composer, Node.js, and npm.
 ```powershell
 composer install
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-php artisan key:generate
 if (-not (Test-Path database\database.sqlite)) { New-Item -ItemType File database\database.sqlite | Out-Null }
 php artisan migrate
 npm.cmd install
@@ -21,7 +20,7 @@ npm.cmd run build
 php artisan serve
 ```
 
-Set `GEMINI_API_KEY` in `.env` to enable chat responses. `GEMINI_MODEL` defaults to `gemini-2.0-flash`. On Windows, use `npm.cmd` from PowerShell if script execution blocks `npm.ps1`.
+Run `php artisan key:generate` only when `APP_KEY` is blank; changing an existing key invalidates encrypted data and sessions. Set `GEMINI_API_KEY` in `.env` to enable chat responses. `GEMINI_MODEL` defaults to `gemini-2.0-flash`. On Windows, use `npm.cmd` from PowerShell if script execution blocks `npm.ps1`.
 
 ## Tests
 
@@ -41,21 +40,14 @@ The app uses `wasmer.toml` to run PHP and `app.yaml` for the Edge app and persis
    composer install --no-dev --prefer-dist --optimize-autoloader
    ```
 
-2. Configure `APP_KEY` and `GEMINI_API_KEY` as Wasmer app secrets; do not put secret values in `app.yaml` or source control. The CLI supports:
+2. In the Wasmer dashboard, open **trevo-ai → Environment Variables** and add `APP_KEY` and `GEMINI_API_KEY`; save and redeploy. Generate a production key with `php artisan key:generate --show`. Do not put secret values in `app.yaml` or source control. The CLI also supports:
 
    ```powershell
    wasmer app secrets create APP_KEY "base64:YOUR_PRODUCTION_KEY"
    wasmer app secrets create GEMINI_API_KEY "YOUR_GEMINI_KEY"
    ```
 
-3. Run `php artisan migrate --force` against the production database before serving traffic. On plans with app SSH enabled, connect with `wasmer ssh --app trevo-ai`, change to `/app`, create the SQLite file on the mounted volume, then migrate:
-
-   ```sh
-   touch /data/database.sqlite
-   php artisan migrate --force
-   ```
-
-   Keep `DB_DATABASE` on the mounted `/data` volume so chat records persist.
+3. `app.yaml` runs a pre-deployment migration job that creates `/data/database.sqlite` if needed and applies pending migrations. This works without app SSH; the database remains on the mounted `/data` volume.
 4. Deploy with:
 
    ```powershell

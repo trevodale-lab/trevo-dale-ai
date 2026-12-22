@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -30,7 +30,7 @@ class ChatController extends Controller
                 ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent", [
                     'contents' => [[
                         'parts' => [[
-                            'text' => "You are TREVO AI, built by Trevo Dale from Tanzania. Keep answers concise, use plain text, and answer in the same language as the user. User says: ".$data['message'],
+                            'text' => 'You are TREVO AI, built by Trevo Dale from Tanzania. Keep answers concise, use plain text, and answer in the same language as the user. User says: '.$data['message'],
                         ]],
                     ]],
                 ]);

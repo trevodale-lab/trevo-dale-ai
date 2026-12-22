@@ -9,7 +9,7 @@ env:
   APP_NAME: "Trevo AI"
   APP_ENV: production
   APP_DEBUG: "false"
-  APP_URL: "https://trevo-ai-trevodale82.wasmer.app"
+  APP_URL: "https://trevo-ai.wasmer.app"
   GEMINI_MODEL: "gemini-2.0-flash"
 
   DB_CONNECTION: sqlite
@@ -22,9 +22,18 @@ env:
   LOG_CHANNEL: stderr
   LOG_LEVEL: warning
 
+jobs:
+  - name: migrate-database
+    trigger: pre-deployment
+    timeout: 5m
+    action:
+      execute:
+        command: migrate
+
 volumes:
   - name: data
     mount: /data
 
 scaling:
   mode: single_concurrency
+app_id: da_RLmILtvUBPVL
