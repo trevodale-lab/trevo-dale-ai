@@ -29,6 +29,6 @@ services:
       - key: LOG_CHANNEL
         value: stderr
       - key: GEMINI_MODEL
-        value: gemini-2.0-flash
+        value: gemini-3.6-flash
       - key: GEMINI_API_KEY
         sync: false

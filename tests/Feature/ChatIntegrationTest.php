@@ -76,7 +76,7 @@ class ChatIntegrationTest extends TestCase
             ->assertJsonPath('0.message', 'Hello');
 
         Http::assertSent(fn ($request) => $request->hasHeader('x-goog-api-key', 'test-key')
-            && str_contains($request->url(), 'gemini-2.0-flash:generateContent'));
+            && str_contains($request->url(), 'gemini-3.6-flash:generateContent'));
     }
 
     public function test_chat_history_and_deletion_are_scoped_to_the_signed_in_user(): void

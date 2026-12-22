@@ -20,7 +20,7 @@ npm.cmd run build
 php artisan serve
 ```
 
-Run `php artisan key:generate` only when `APP_KEY` is blank; changing an existing key invalidates encrypted data and sessions. Set `GEMINI_API_KEY` in `.env` to enable chat responses. `GEMINI_MODEL` defaults to `gemini-2.0-flash`. On Windows, use `npm.cmd` from PowerShell if script execution blocks `npm.ps1`.
+Run `php artisan key:generate` only when `APP_KEY` is blank; changing an existing key invalidates encrypted data and sessions. Set `GEMINI_API_KEY` in `.env` to enable chat responses. `GEMINI_MODEL` defaults to `gemini-3.6-flash`. On Windows, use `npm.cmd` from PowerShell if script execution blocks `npm.ps1`.
 
 To use Neon locally instead of SQLite, set `DB_CONNECTION=pgsql`, `DB_URL` to Neon’s newly rotated pooled SSL URL, and `DB_DIRECT_URL` to its direct (non-pooled) SSL URL in your untracked `.env`. Laravel 12 migrations use the direct connection: run `php artisan migrate --database=pgsql_direct`. Never commit `.env` or paste either connection string into source files.
 

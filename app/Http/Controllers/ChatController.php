@@ -21,7 +21,7 @@ class ChatController extends Controller
             return response()->json(['message' => 'The AI service is not configured. Please try again later.'], 503);
         }
 
-        $model = config('services.gemini.model', 'gemini-2.0-flash');
+        $model = config('services.gemini.model', 'gemini-3.6-flash');
 
         try {
             $response = Http::acceptJson()
