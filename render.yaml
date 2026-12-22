@@ -28,7 +28,7 @@ services:
         value: sync
       - key: LOG_CHANNEL
         value: stderr
-      - key: GEMINI_MODEL
-        value: gemini-3.6-flash
-      - key: GEMINI_API_KEY
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-20b
+      - key: GROQ_API_KEY
         sync: false

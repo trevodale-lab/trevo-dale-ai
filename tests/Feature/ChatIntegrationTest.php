@@ -45,13 +45,16 @@ class ChatIntegrationTest extends TestCase
         ]);
     }
 
-    public function test_authenticated_chat_is_sent_to_gemini_and_saved_for_that_user(): void
+    public function test_authenticated_chat_is_sent_to_groq_and_saved_for_that_user(): void
     {
-        config(['services.gemini.api_key' => 'test-key']);
+        config([
+            'services.groq.api_key' => 'test-key',
+            'services.groq.model' => 'openai/gpt-oss-20b',
+        ]);
         Http::fake([
-            'generativelanguage.googleapis.com/*' => Http::response([
-                'candidates' => [[
-                    'content' => ['parts' => [['text' => 'Hello from Gemini.']]],
+            'api.groq.com/openai/v1/chat/completions' => Http::response([
+                'choices' => [[
+                    'message' => ['content' => 'Hello from Groq.'],
                 ]],
             ]),
         ]);
@@ -61,12 +64,12 @@ class ChatIntegrationTest extends TestCase
         $this->actingAs($user)
             ->postJson('/api/chat', ['message' => 'Hello'])
             ->assertOk()
-            ->assertJsonPath('reply', 'Hello from Gemini.');
+            ->assertJsonPath('reply', 'Hello from Groq.');
 
         $this->assertDatabaseHas('chats', [
             'user_id' => $user->id,
             'message' => 'Hello',
-            'reply' => 'Hello from Gemini.',
+            'reply' => 'Hello from Groq.',
         ]);
 
         $this->actingAs($user)
@@ -75,8 +78,10 @@ class ChatIntegrationTest extends TestCase
             ->assertJsonCount(1)
             ->assertJsonPath('0.message', 'Hello');
 
-        Http::assertSent(fn ($request) => $request->hasHeader('x-goog-api-key', 'test-key')
-            && str_contains($request->url(), 'gemini-3.6-flash:generateContent'));
+        Http::assertSent(fn ($request) => $request->hasHeader('Authorization', 'Bearer test-key')
+            && $request->url() === 'https://api.groq.com/openai/v1/chat/completions'
+            && $request['model'] === 'openai/gpt-oss-20b'
+            && $request['messages'][1] === ['role' => 'user', 'content' => 'Hello']);
     }
 
     public function test_chat_history_and_deletion_are_scoped_to_the_signed_in_user(): void

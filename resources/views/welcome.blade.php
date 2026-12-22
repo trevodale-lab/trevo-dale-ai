@@ -27,7 +27,7 @@
                 <h1 class="text-4xl font-extrabold leading-tight tracking-tight sm:text-6xl">A helpful assistant, all in one place.</h1>
                 <p class="mt-5 max-w-lg text-lg leading-relaxed text-slate-600">Ask questions, explore ideas, and keep your conversations saved to your account.</p>
                 <div class="mt-8 flex flex-wrap gap-3 text-sm text-slate-600">
-                    <span class="rounded-full bg-white px-4 py-2 shadow-sm">AI chat powered by Gemini</span>
+                    <span class="rounded-full bg-white px-4 py-2 shadow-sm">AI chat powered by Groq</span>
                     <span class="rounded-full bg-white px-4 py-2 shadow-sm">Private conversation history</span>
                     <span class="rounded-full bg-white px-4 py-2 shadow-sm">One account, one home</span>
                 </div>

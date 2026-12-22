@@ -16,35 +16,41 @@ class ChatController extends Controller
             'message' => ['required', 'string', 'max:10000'],
         ]);
 
-        $apiKey = config('services.gemini.api_key');
+        $apiKey = config('services.groq.api_key');
         if (! is_string($apiKey) || trim($apiKey) === '') {
             return response()->json(['message' => 'The AI service is not configured. Please try again later.'], 503);
         }
 
-        $model = config('services.gemini.model', 'gemini-3.6-flash');
+        $model = config('services.groq.model', 'openai/gpt-oss-20b');
 
         try {
             $response = Http::acceptJson()
-                ->withHeaders(['x-goog-api-key' => $apiKey])
+                ->withToken($apiKey)
                 ->timeout(60)
-                ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent", [
-                    'contents' => [[
-                        'parts' => [[
-                            'text' => 'You are TREVO AI, built by Trevo Dale from Tanzania. Keep answers concise, use plain text, and answer in the same language as the user. User says: '.$data['message'],
-                        ]],
-                    ]],
+                ->post('https://api.groq.com/openai/v1/chat/completions', [
+                    'model' => $model,
+                    'messages' => [
+                        [
+                            'role' => 'system',
+                            'content' => 'You are TREVO AI, built by Trevo Dale from Tanzania. Keep answers concise, use plain text, and answer in the same language as the user.',
+                        ],
+                        [
+                            'role' => 'user',
+                            'content' => $data['message'],
+                        ],
+                    ],
                 ]);
         } catch (ConnectionException $exception) {
             $error = $exception->getMessage();
 
-            Log::error('Gemini API connection failed.', ['error' => $error]);
-            error_log('Gemini API connection failed: '.$error);
+            Log::error('Groq API connection failed.', ['error' => $error]);
+            error_log('Groq API connection failed: '.$error);
 
             return response()->json(['message' => 'The AI service could not be reached. Please try again.'], 502);
         }
 
         if (! $response->successful()) {
-            Log::warning('Gemini API returned an unsuccessful response.', [
+            Log::warning('Groq API returned an unsuccessful response.', [
                 'status' => $response->status(),
                 'body' => $response->body(),
             ]);
@@ -52,9 +58,9 @@ class ChatController extends Controller
             return response()->json(['message' => 'The AI service could not complete your request. Please try again.'], 502);
         }
 
-        $reply = $response->json('candidates.0.content.parts.0.text');
+        $reply = $response->json('choices.0.message.content');
         if (! is_string($reply) || trim($reply) === '') {
-            Log::warning('Gemini API response did not contain a reply.', ['body' => $response->body()]);
+            Log::warning('Groq API response did not contain a reply.', ['body' => $response->body()]);
 
             return response()->json(['message' => 'The AI service returned an empty reply. Please try again.'], 502);
         }
