@@ -3,7 +3,7 @@
 TREVO AI is a Laravel application with one home route:
 
 - Guests see the landing page and can sign in or create an account there.
-- Signed-in users chat with Gemini, and their conversations are saved to PostgreSQL.
+- Signed-in users chat with Gemini, and their conversations are saved to SQLite locally or PostgreSQL when deployed.
 - Admins can open the user and chat dashboard from the chat sidebar.
 
 ## Local setup
@@ -22,6 +22,8 @@ php artisan serve
 
 Run `php artisan key:generate` only when `APP_KEY` is blank; changing an existing key invalidates encrypted data and sessions. Set `GEMINI_API_KEY` in `.env` to enable chat responses. `GEMINI_MODEL` defaults to `gemini-2.0-flash`. On Windows, use `npm.cmd` from PowerShell if script execution blocks `npm.ps1`.
 
+To use Neon locally instead of SQLite, set `DB_CONNECTION=pgsql` and `DB_URL` in your untracked `.env` file to a newly rotated Neon pooled connection string with SSL enabled. Never commit `.env` or paste the connection string into source files.
+
 ## Tests
 
 ```powershell
@@ -30,13 +32,13 @@ php artisan test
 
 ## Render free demo
 
-The repository includes a Docker-based Render Blueprint in `render.yaml`. It builds PHP dependencies and Vite assets, serves Laravel with Apache, connects to Render PostgreSQL, and runs pending migrations when the container starts.
+The repository includes a Docker-based Render Blueprint in `render.yaml`. It builds PHP dependencies and Vite assets, serves Laravel with Apache, connects to Neon PostgreSQL, and runs pending migrations when the container starts.
 
-1. Rotate any API key that has been exposed, then push this repository to GitHub.
-2. In Render, create a **Blueprint** and connect this repository's `main` branch. Review `render.yaml` and choose the free plans.
-3. When prompted, provide `APP_KEY` and `GEMINI_API_KEY` as secret environment variables. Generate a Laravel key locally with `php artisan key:generate --show`; don't commit it or paste it into chat.
+1. Rotate any exposed Gemini API key and Neon database password before deployment. The connection string shared in chat should be considered compromised.
+2. In Render, create a **Blueprint** and connect this repository's `main` branch.
+3. When prompted, set `DB_URL` to the new Neon pooled connection string (SSL enabled), and provide `APP_KEY` and `GEMINI_API_KEY` as secret environment variables. Generate a Laravel key locally with `php artisan key:generate --show`; don't commit it or paste it into chat.
 4. Wait for the Docker build and deployment to finish. Render assigns the service URL; if it isn't `https://trevo-ai.onrender.com`, update `APP_URL` in the Render service environment and redeploy.
 
-Free Render web services spin down after 15 minutes without traffic and can take about a minute to wake up. Their filesystem is ephemeral, so the app uses PostgreSQL rather than SQLite for persistent relational data. **Free Render PostgreSQL expires 30 days after creation**; back up the data and upgrade or migrate before then. This setup is for demos, not production.
+Free Render web services spin down after 15 minutes without traffic and can take about a minute to wake up. Their filesystem is ephemeral, so the app uses Neon PostgreSQL rather than SQLite for persistent relational data. Neon free-tier quotas and compute scale-to-zero behavior apply; check Neon’s current limits and keep a backup of important data. This setup is for demos, not production.
 
-Removing the Wasmer configuration files does not delete the existing Wasmer app or migrate its data. Any existing Wasmer users and chats must be exported and imported separately if you need to keep them.
+Changing `DB_URL` to Neon does not copy data from an existing Render PostgreSQL database. Export and import existing users and chats before switching if you need to keep them. Removing the Wasmer configuration files also does not delete the existing Wasmer app or migrate its data; export Wasmer data separately if needed.

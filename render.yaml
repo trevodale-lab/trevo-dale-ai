@@ -17,9 +17,7 @@ services:
       - key: DB_CONNECTION
         value: pgsql
       - key: DB_URL
-        fromDatabase:
-          name: trevo-ai-db
-          property: connectionString
+        sync: false
       - key: SESSION_DRIVER
         value: database
       - key: CACHE_STORE
@@ -32,9 +30,3 @@ services:
         value: gemini-2.0-flash
       - key: GEMINI_API_KEY
         sync: false
-
-databases:
-  - name: trevo-ai-db
-    databaseName: trevo_ai
-    user: trevo_ai
-    plan: free
