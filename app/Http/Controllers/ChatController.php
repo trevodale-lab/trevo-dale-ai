@@ -35,9 +35,10 @@ class ChatController extends Controller
                     ]],
                 ]);
         } catch (ConnectionException $exception) {
-            Log::warning('Gemini API connection failed.', [
-                'error' => $exception->getMessage(),
-            ]);
+            $error = $exception->getMessage();
+
+            Log::error('Gemini API connection failed.', ['error' => $error]);
+            error_log('Gemini API connection failed: '.$error);
 
             return response()->json(['message' => 'The AI service could not be reached. Please try again.'], 502);
         }
