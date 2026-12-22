@@ -32,7 +32,7 @@ class ChatController extends Controller
                     'messages' => [
                         [
                             'role' => 'system',
-                            'content' => 'You are TREVO AI, built by Trevo Dale from Tanzania. Keep answers concise, use plain text, and answer in the same language as the user.',
+                            'content' => 'You are TREVO AI, built by Trevo Dale from Tanzania. Keep answers concise, use readable plain text, and answer in the same language as the user. Avoid Markdown headings and emphasis; use short paragraphs and simple lists.',
                         ],
                         [
                             'role' => 'user',
@@ -65,6 +65,8 @@ class ChatController extends Controller
             return response()->json(['message' => 'The AI service returned an empty reply. Please try again.'], 502);
         }
 
+        $reply = $this->formatReply($reply);
+
         $chat = $request->user()->chats()->create([
             'message' => $data['message'],
             'reply' => $reply,
@@ -76,6 +78,22 @@ class ChatController extends Controller
             'reply' => $chat->reply,
             'created_at' => $chat->created_at,
         ]);
+    }
+
+    private function formatReply(string $reply): string
+    {
+        $reply = str_replace(["\r\n", "\r"], "\n", $reply);
+        $reply = preg_replace('/^[ \t]*```[^\r\n]*(?:\n|$)/m', '', $reply) ?? $reply;
+        $reply = preg_replace('/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/', '$1 ($2)', $reply) ?? $reply;
+        $reply = preg_replace('/^[ \t]{0,3}#{1,6}[ \t]*/m', '', $reply) ?? $reply;
+        $reply = preg_replace('/^[ \t]*>[ \t]?/m', '', $reply) ?? $reply;
+        $reply = preg_replace('/^([ \t]*)[*+-][ \t]+/m', '$1• ', $reply) ?? $reply;
+        $reply = preg_replace('/^[ \t]*(?:-{3,}|_{3,}|\*{3,})[ \t]*$/m', '', $reply) ?? $reply;
+        $reply = str_replace(['**', '__', '`'], '', $reply);
+        $reply = preg_replace('/(?<!\w)_([^_\r\n]+)_(?!\w)|(?<!\*)\*([^*\r\n]+)\*(?!\*)/u', '$1$2', $reply) ?? $reply;
+        $reply = preg_replace('/\n{3,}/', "\n\n", $reply) ?? $reply;
+
+        return trim(preg_replace('/[ \t]+$/m', '', $reply) ?? $reply);
     }
 
     public function history(Request $request): JsonResponse

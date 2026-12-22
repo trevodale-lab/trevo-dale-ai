@@ -54,7 +54,7 @@ class ChatIntegrationTest extends TestCase
         Http::fake([
             'api.groq.com/openai/v1/chat/completions' => Http::response([
                 'choices' => [[
-                    'message' => ['content' => 'Hello from Groq.'],
+                    'message' => ['content' => "## Summary\n**Hello**, *friend*.\n\n- First item\n- Visit [Groq](https://groq.com)\n\n```php\n\$answer = 'ok';\n```"],
                 ]],
             ]),
         ]);
@@ -64,12 +64,12 @@ class ChatIntegrationTest extends TestCase
         $this->actingAs($user)
             ->postJson('/api/chat', ['message' => 'Hello'])
             ->assertOk()
-            ->assertJsonPath('reply', 'Hello from Groq.');
+            ->assertJsonPath('reply', "Summary\nHello, friend.\n\n• First item\n• Visit Groq (https://groq.com)\n\n\$answer = 'ok';");
 
         $this->assertDatabaseHas('chats', [
             'user_id' => $user->id,
             'message' => 'Hello',
-            'reply' => 'Hello from Groq.',
+            'reply' => "Summary\nHello, friend.\n\n• First item\n• Visit Groq (https://groq.com)\n\n\$answer = 'ok';",
         ]);
 
         $this->actingAs($user)
