@@ -1,125 +1,97 @@
 <?php
-use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Http\Request;
-use App\Models\User;
+
+use App\Http\Controllers\ChatController;
 use App\Models\Chat;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
 
-// HOME
-Route::get('/', function () {
-    return view('welcome');
+Route::get('/', fn () => view('welcome'))->name('home');
+
+Route::middleware('guest')->group(function () {
+    Route::get('/login', fn () => redirect()->route('home', ['mode' => 'login']))->name('login');
+    Route::post('/login', function (Request $request) {
+        $credentials = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string'],
+        ]);
+
+        if (! Auth::attempt($credentials)) {
+            return back()
+                ->withErrors(['email' => 'The provided credentials do not match our records.'])
+                ->withInput($request->only('email'));
+        }
+
+        $request->session()->regenerate();
+
+        return redirect()->intended(route('home'));
+    })->name('login.store');
+
+    Route::get('/register', fn () => redirect()->route('home', ['mode' => 'register']))->name('register');
+    Route::post('/register', function (Request $request) {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:6', 'confirmed'],
+        ]);
+
+        $user = User::create([
+            'name' => $data['name'],
+            'email' => $data['email'],
+            'password' => $data['password'],
+            'is_admin' => User::query()->doesntExist(),
+        ]);
+
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        return redirect()->route('home');
+    })->name('register.store');
 });
 
-// LOGIN PAGE
-Route::get('/login', function(){ return view('auth.login'); })->name('login');
-Route::post('/login', function(Request $r){
-    $r->validate(['email'=>'required|email','password'=>'required']);
-    if(Auth::attempt($r->only('email','password'))){
-        $r->session()->regenerate();
-        return redirect('/');
-    }
-    return back()->with('error','Wrong email or password');
-});
+Route::post('/logout', function (Request $request) {
+    Auth::logout();
+    $request->session()->invalidate();
+    $request->session()->regenerateToken();
 
-// REGISTER PAGE
-Route::get('/register', function(){ return view('auth.register'); });
-Route::post('/register', function(Request $r){
-    $r->validate(['name'=>'required','email'=>'required|email|unique:users','password'=>'required|min:6']);
-    $user = User::create([
-        'name'=>$r->name,'email'=>$r->email,
-        'password'=>Hash::make($r->password),
-        'is_admin' => User::count() == 0, // wa kwanza = Admin
-    ]);
-    Auth::login($user);
-    return redirect('/');
-});
+    return redirect()->route('home');
+})->middleware('auth')->name('logout');
 
-// LOGOUT
-Route::post('/logout', function(Request $r){
-    Auth::logout(); return redirect('/login');
-})->name('logout');
+Route::middleware('auth')->group(function () {
+    Route::post('/api/chat', [ChatController::class, 'store'])->name('chat.store');
+    Route::get('/api/history', [ChatController::class, 'history'])->name('chat.history');
+    Route::delete('/api/chat/{chat}', [ChatController::class, 'destroy'])
+        ->whereNumber('chat')
+        ->name('chat.destroy');
 
-// USERS + DASHBOARD - ADMIN PEKEE
-Route::get('/users', function(){
-    if(!Auth::check() || !Auth::user()->is_admin){
-        return redirect('/')->with('error','Admin only');
-    }
-    $users = User::latest()->get();
-    $totalUsers = User::count();
-    $totalChats = Chat::count();
-    $todayChats = Chat::whereDate('created_at', today())->count();
-    $recentChats = Chat::with('user')->latest()->take(10)->get();
-    return view('users.index', compact('users','totalUsers','totalChats','todayChats','recentChats'));
-})->middleware('auth')->name('users');
+    Route::get('/users', function () {
+        abort_unless(Auth::user()->is_admin, 403);
 
-// DELETE USER - ADMIN PEKEE
-Route::delete('/users/{id}', function($id){
-    if(!Auth::check() || !Auth::user()->is_admin){
-        return redirect('/')->with('error','Admin only');
-    }
-    $user = User::findOrFail($id);
-    if($user->id == Auth::id()){
-        return back()->with('error','You cannot delete yourself!');
-    }
-    $user->delete();
-    return back()->with('success','User deleted!');
-})->middleware('auth')->name('users.destroy');
+        $users = User::query()->latest()->get();
+        $totalUsers = User::query()->count();
+        $totalChats = Chat::query()->count();
+        $todayChats = Chat::query()->whereDate('created_at', today())->count();
+        $recentChats = Chat::query()->with('user')->latest()->take(10)->get();
 
-// DELETE CHAT - Mwenyewe tu
-Route::delete('/api/chat/{id}', function($id){
-    $chat = Chat::where('id',$id)->where('user_id', Auth::id())->first();
-    if($chat) $chat->delete();
-    return response()->json(['ok'=>true]);
-})->middleware('auth');
+        return view('users.index', compact('users', 'totalUsers', 'totalChats', 'todayChats', 'recentChats'));
+    })->name('users');
 
-// HISTORY - Pata chats zangu
-Route::get('/api/history', function(){
-    if(!Auth::check()) return response()->json([]);
-    return Chat::where('user_id', Auth::id())->latest()->take(20)->get();
-})->middleware('auth');
+    Route::delete('/users/{user}', function (User $user) {
+        abort_unless(Auth::user()->is_admin, 403);
 
-// CHAT + SAVE TO DB
-Route::post('/api/chat', function (Request $request) {
-    $message = $request->input('message');
-    $key = env('GEMINI_API_KEY');
-    if (!$key) return response()->json(['reply' => 'ERROR: No API key in .env']);
+        if ($user->is(Auth::user())) {
+            return back()->with('error', 'You cannot delete yourself.');
+        }
 
-    $response = Http::withHeaders([
-        'Content-Type' => 'application/json',
-        'x-goog-api-key' => $key,
-    ])->post('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', [
-        'contents' => [[ 'parts' => [[ 'text' =>
-            "You are TREVO AI, built by Trevo Dale from Tanzania. NEVER use **, *, ###. Use plain clean text. NEVER introduce yourself unless user asks who are you. Keep answers short. Answer in same language user uses. User says: " . $message
-        ]] ]]
-    ]);
+        $user->delete();
 
-    $data = $response->json();
-    $reply = $data['candidates'][0]['content']['parts'][0]['text'] ?? 'Error: No reply';
-    $reply = preg_replace('/#{1,6}\s*/', '', $reply);
-    $reply = preg_replace('/\*\*(.*?)\*\*/s', '<b>$1</b>', $reply);
-    $reply = preg_replace('/\*(.*?)\*/s', '$1', $reply);
+        return back()->with('success', 'User deleted.');
+    })->name('users.destroy');
 
-    // SAVE HISTORY
-    Chat::create([
-        'user_id' => Auth::id(),
-        'message' => $message,
-        'reply' => strip_tags($reply),
-    ]);
+    Route::get('/admin/users', function () {
+        abort_unless(Auth::user()->is_admin, 403);
 
-    return response()->json(['reply' => $reply]);
-});
-
-Route::get('/admin/users', function () {
-    if (!Auth::check()) {
-        return redirect('/login');
-    }
-
-    if (!Auth::user()->is_admin) {
-        return "You are not admin! Access denied.";
-    }
-
-    $users = \App\Models\User::all();
-    return view('admin.users', ['users' => $users]);
+        return view('admin.users', ['users' => User::query()->get()]);
+    })->name('admin.users');
 });

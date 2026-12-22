@@ -1,0 +1,30 @@
+kind: wasmer.io/App.v0
+owner: trevodale82
+name: trevo-ai
+package: .
+description: Trevo AI Laravel application
+debug: false
+
+env:
+  APP_NAME: "Trevo AI"
+  APP_ENV: production
+  APP_DEBUG: "false"
+  APP_URL: "https://trevo-ai-trevodale82.wasmer.app"
+  GEMINI_MODEL: "gemini-2.0-flash"
+
+  DB_CONNECTION: sqlite
+  DB_DATABASE: /data/database.sqlite
+  DB_FOREIGN_KEYS: "true"
+
+  SESSION_DRIVER: database
+  CACHE_STORE: database
+  QUEUE_CONNECTION: sync
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: warning
+
+volumes:
+  - name: data
+    mount: /data
+
+scaling:
+  mode: single_concurrency

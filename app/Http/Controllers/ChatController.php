@@ -1,32 +1,88 @@
 <?php
+
 namespace App\Http\Controllers;
+
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Auth;
-use App\Models\Chat;
+use Illuminate\Support\Facades\Log;
+
 class ChatController extends Controller
 {
-    public function chat(Request $request)
+    public function store(Request $request): JsonResponse
     {
-        $request->validate(['message' => 'required|string']);
-        $msg = $request->message;
+        $data = $request->validate([
+            'message' => ['required', 'string', 'max:10000'],
+        ]);
+
+        $apiKey = config('services.gemini.api_key');
+        if (! is_string($apiKey) || trim($apiKey) === '') {
+            return response()->json(['message' => 'The AI service is not configured. Please try again later.'], 503);
+        }
+
+        $model = config('services.gemini.model', 'gemini-2.0-flash');
+
         try {
-            $key = env('GEMINI_API_KEY');
-            $res = Http::timeout(60)->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" . $key, ['contents' => [['parts' => [['text' => "You are TREVO AI. User: " . $msg]]]]]);
-            if (!$res->successful()) { return response()->json(['reply' => 'GEMINI ERROR: ' . $res->body()]); }
-            $reply = $res->json('candidates.0.content.parts.0.text') ?? 'No reply';
-            if (Auth::check()) { Chat::create(['user_id' => Auth::id(), 'message' => $msg, 'reply' => $reply]); }
-            return response()->json(['reply' => $reply]);
-        } catch (\Exception $e) { return response()->json(['reply' => 'REAL ERROR: ' . $e->getMessage()]); }
+            $response = Http::acceptJson()
+                ->withHeaders(['x-goog-api-key' => $apiKey])
+                ->timeout(60)
+                ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent", [
+                    'contents' => [[
+                        'parts' => [[
+                            'text' => "You are TREVO AI, built by Trevo Dale from Tanzania. Keep answers concise, use plain text, and answer in the same language as the user. User says: ".$data['message'],
+                        ]],
+                    ]],
+                ]);
+        } catch (ConnectionException $exception) {
+            Log::warning('Gemini API connection failed.', ['exception' => $exception]);
+
+            return response()->json(['message' => 'The AI service could not be reached. Please try again.'], 502);
+        }
+
+        if (! $response->successful()) {
+            Log::warning('Gemini API returned an unsuccessful response.', [
+                'status' => $response->status(),
+                'body' => $response->body(),
+            ]);
+
+            return response()->json(['message' => 'The AI service could not complete your request. Please try again.'], 502);
+        }
+
+        $reply = $response->json('candidates.0.content.parts.0.text');
+        if (! is_string($reply) || trim($reply) === '') {
+            Log::warning('Gemini API response did not contain a reply.', ['body' => $response->body()]);
+
+            return response()->json(['message' => 'The AI service returned an empty reply. Please try again.'], 502);
+        }
+
+        $chat = $request->user()->chats()->create([
+            'message' => $data['message'],
+            'reply' => $reply,
+        ]);
+
+        return response()->json([
+            'id' => $chat->id,
+            'message' => $chat->message,
+            'reply' => $chat->reply,
+            'created_at' => $chat->created_at,
+        ]);
     }
-    public function history()
+
+    public function history(Request $request): JsonResponse
     {
-        if (!Auth::check()) return response()->json([]);
-        return response()->json(Chat::where('user_id', Auth::id())->latest()->take(20)->get());
+        return response()->json(
+            $request->user()->chats()
+                ->latest()
+                ->limit(20)
+                ->get(['id', 'message', 'reply', 'created_at'])
+        );
     }
-    public function destroy($id)
+
+    public function destroy(Request $request, int $chat): JsonResponse
     {
-        if (Auth::check()) { Chat::where('id', $id)->where('user_id', Auth::id())->delete(); }
+        $request->user()->chats()->findOrFail($chat)->delete();
+
         return response()->json(['ok' => true]);
     }
 }
